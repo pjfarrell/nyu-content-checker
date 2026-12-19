@@ -1,0 +1,44 @@
+# docker compose up --build   →   http://localhost:3001
+# Needs .env (copy .env.example) with DB_PASSWORD and USER_AGENT set.
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: content_checker
+      MYSQL_USER: content_checker
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/mysql
+      # Run once, on the first start with an empty volume, in this order.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/2-seed.sql:ro
+      - ./db/views.sql:/docker-entrypoint-initdb.d/3-views.sql:ro
+    healthcheck:
+      # TCP ping: the server the image runs while loading the scripts above does not listen on TCP.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: mysql://content_checker:${DB_PASSWORD}@db:3306/content_checker
+      API_PORT: 3001
+    ports:
+      - "${APP_PORT:-3001}:3001"
+    volumes:
+      - lake:/app/data/lake
+      - inbox:/app/data/inbox
+      - models:/app/node_modules/@huggingface/transformers/.cache
+
+volumes:
+  db-data:
+  lake:
+  inbox:
+  models:

@@ -1,0 +1,33 @@
+# secrets
+.env
+
+# dependencies and builds
+node_modules/
+dist/
+
+# data lake: keep only the folder layout and the committed sample
+data/lake/**
+!data/lake/**/
+!data/lake/**/.gitkeep
+!data/lake/sample/**
+
+# local machine files
+.DS_Store
+.claude/settings.local.json
+~$*.docx
+
+# saved pages waiting to be ingested
+data/inbox/
+
+# generated Prisma client (npm run db:pull)
+api/generated/
+
+# Workbench backups
+*.mwb.bak
+.claude/launch.json
+
+# design documents and diagrams: kept locally, not in the repo
+docs/
+
+# assistant working notes: kept locally, not in the repo
+CLAUDE.md

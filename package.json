@@ -1,0 +1,39 @@
+{
+  "name": "nyu-content-checker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:pull": "prisma db pull && prisma generate",
+    "ingest": "tsx pipeline/ingest.ts",
+    "demo-pages": "tsx pipeline/demo-pages.ts",
+    "demo-samples": "tsx pipeline/demo-samples.ts",
+    "test": "node --import tsx --test pipeline/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "analyze": "tsx pipeline/analyze.ts",
+    "review": "tsx pipeline/review.ts",
+    "train": "tsx pipeline/train.ts",
+    "api": "tsx api/src/server.ts",
+    "web": "vite web",
+    "build": "vite build web"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "cheerio": "1.2.0",
+    "express": "5.3.0",
+    "prisma": "7.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

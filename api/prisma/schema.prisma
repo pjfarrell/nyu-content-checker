@@ -1,0 +1,356 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model fact {
+  fact_id                                            BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  section_id                                         BigInt         @db.UnsignedBigInt
+  model_run_id                                       Int            @db.UnsignedInt
+  fact_type                                          fact_fact_type
+  subject_key                                        String         @db.VarChar(200)
+  value_normalized                                   String         @db.VarChar(500)
+  value_raw                                          String         @db.VarChar(1000)
+  is_stale                                           Boolean        @default(false)
+  created_at                                         DateTime       @default(now()) @db.DateTime(0)
+  model_run                                          model_run      @relation(fields: [model_run_id], references: [model_run_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_fact_run")
+  section                                            section        @relation(fields: [section_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_fact_section")
+  flag_flag_fact_id_section_idTofact                 flag[]         @relation("flag_fact_id_section_idTofact")
+  flag_flag_related_fact_id_related_section_idTofact flag[]         @relation("flag_related_fact_id_related_section_idTofact")
+
+  @@unique([fact_id, section_id], map: "uq_fact_section")
+  @@index([model_run_id], map: "fk_fact_run")
+  @@index([section_id], map: "fk_fact_section")
+  @@index([is_stale, subject_key, value_normalized, section_id], map: "ix_fact_conflict")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model flag {
+  flag_id                                            BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  flag_type                                          flag_flag_type
+  section_id                                         BigInt            @db.UnsignedBigInt
+  related_section_id                                 BigInt?           @db.UnsignedBigInt
+  fact_id                                            BigInt?           @db.UnsignedBigInt
+  related_fact_id                                    BigInt?           @db.UnsignedBigInt
+  confidence                                         Decimal           @db.Decimal(4, 3)
+  rationale                                          String?           @db.Text
+  status                                             flag_status       @default(flagged)
+  assigned_office_id                                 Int?              @db.UnsignedInt
+  model_run_id                                       Int               @db.UnsignedInt
+  is_stale                                           Boolean           @default(false)
+  predicted_confirm                                  Decimal?          @db.Decimal(4, 3)
+  classifier_model_id                                Int?              @db.UnsignedInt
+  created_at                                         DateTime          @default(now()) @db.DateTime(0)
+  classifier_model                                   classifier_model? @relation(fields: [classifier_model_id], references: [classifier_model_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_classifier")
+  fact_flag_fact_id_section_idTofact                 fact?             @relation("flag_fact_id_section_idTofact", fields: [fact_id, section_id], references: [fact_id, section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_fact")
+  office                                             office?           @relation(fields: [assigned_office_id], references: [office_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_office")
+  fact_flag_related_fact_id_related_section_idTofact fact?             @relation("flag_related_fact_id_related_section_idTofact", fields: [related_fact_id, related_section_id], references: [fact_id, section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_related_fact")
+  section_flag_related_section_idTosection           section?          @relation("flag_related_section_idTosection", fields: [related_section_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_related_section")
+  model_run                                          model_run         @relation(fields: [model_run_id], references: [model_run_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_run")
+  section_flag_section_idTosection                   section           @relation("flag_section_idTosection", fields: [section_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_flag_section")
+  review                                             review[]
+
+  @@index([fact_id, section_id], map: "fk_flag_fact")
+  @@index([related_fact_id, related_section_id], map: "fk_flag_related_fact")
+  @@index([related_section_id], map: "fk_flag_related_section")
+  @@index([model_run_id], map: "fk_flag_run")
+  @@index([classifier_model_id], map: "fk_flag_classifier")
+  @@index([section_id, flag_type, related_section_id], map: "ix_flag_dedupe")
+  @@index([assigned_office_id, is_stale, status, predicted_confirm], map: "ix_flag_queue")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model model_run {
+  model_run_id    Int              @id @default(autoincrement()) @db.UnsignedInt
+  llm_provider    String           @db.VarChar(30)
+  llm_model       String           @db.VarChar(100)
+  embedding_model String           @db.VarChar(100)
+  prompt_version  String           @db.VarChar(20)
+  fewshot_version String           @db.VarChar(20)
+  llm_call_budget Int              @db.UnsignedInt
+  status          model_run_status @default(running)
+  started_at      DateTime         @default(now()) @db.DateTime(0)
+  finished_at     DateTime?        @db.DateTime(0)
+  pages_processed Int              @default(0) @db.UnsignedInt
+  llm_calls       Int              @default(0) @db.UnsignedInt
+  fact            fact[]
+  flag            flag[]
+  section_link    section_link[]
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model office {
+  office_id     Int     @id @default(autoincrement()) @db.UnsignedInt
+  name          String  @unique(map: "uq_office_name") @db.VarChar(120)
+  contact_email String? @db.VarChar(254)
+  flag          flag[]
+  page          page[]
+  site          site[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model page {
+  page_id          Int            @id @default(autoincrement()) @db.UnsignedInt
+  site_id          Int            @db.UnsignedInt
+  url              String         @unique(map: "uq_page_url") @db.VarChar(2048)
+  office_id        Int?           @db.UnsignedInt
+  category         String?        @db.VarChar(60)
+  added_by         String         @db.VarChar(120)
+  is_monitored     Boolean        @default(true)
+  added_at         DateTime       @default(now()) @db.DateTime(0)
+  removed_at       DateTime?      @db.DateTime(0)
+  last_checked_at  DateTime?      @db.DateTime(0)
+  last_http_status Int?           @db.UnsignedSmallInt
+  office           office?        @relation(fields: [office_id], references: [office_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_page_office")
+  site             site           @relation(fields: [site_id], references: [site_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_page_site")
+  page_version     page_version[]
+  section          section[]
+
+  @@index([office_id], map: "fk_page_office")
+  @@index([site_id], map: "fk_page_site")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model page_version {
+  version_id                                       BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  page_id                                          Int                 @db.UnsignedInt
+  content_hash                                     String              @db.Char(64)
+  source                                           page_version_source @default(fetch)
+  fetched_at                                       DateTime            @db.DateTime(0)
+  last_modified                                    DateTime?           @db.DateTime(0)
+  raw_path                                         String              @db.VarChar(512)
+  text_path                                        String              @db.VarChar(512)
+  page                                             page                @relation(fields: [page_id], references: [page_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_version_page")
+  section_section_first_version_idTopage_version   section[]           @relation("section_first_version_idTopage_version")
+  section_section_retired_version_idTopage_version section[]           @relation("section_retired_version_idTopage_version")
+
+  @@index([page_id], map: "fk_version_page")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model review {
+  review_id  BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  flag_id    BigInt          @db.UnsignedBigInt
+  reviewer   String          @db.VarChar(120)
+  decision   review_decision
+  note       String?         @db.Text
+  decided_at DateTime        @default(now()) @db.DateTime(0)
+  flag       flag            @relation(fields: [flag_id], references: [flag_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_review_flag")
+
+  @@index([flag_id], map: "fk_review_flag")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model section {
+  section_id                                            BigInt              @id @default(autoincrement()) @db.UnsignedBigInt
+  page_id                                               Int                 @db.UnsignedInt
+  first_version_id                                      BigInt              @db.UnsignedBigInt
+  retired_version_id                                    BigInt?             @db.UnsignedBigInt
+  position                                              Int                 @db.UnsignedSmallInt
+  heading                                               String?             @db.VarChar(500)
+  body                                                  String              @db.Text
+  content_hash                                          String              @db.Char(64)
+  category                                              String?             @db.VarChar(60)
+  analysis_version                                      String?             @db.VarChar(20)
+  fact                                                  fact[]
+  flag_flag_related_section_idTosection                 flag[]              @relation("flag_related_section_idTosection")
+  flag_flag_section_idTosection                         flag[]              @relation("flag_section_idTosection")
+  page_version_section_first_version_idTopage_version   page_version        @relation("section_first_version_idTopage_version", fields: [first_version_id], references: [version_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_section_first")
+  page                                                  page                @relation(fields: [page_id], references: [page_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_section_page")
+  page_version_section_retired_version_idTopage_version page_version?       @relation("section_retired_version_idTopage_version", fields: [retired_version_id], references: [version_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_section_retired")
+  section_embedding                                     section_embedding[]
+  section_link_section_link_section_a_idTosection       section_link[]      @relation("section_link_section_a_idTosection")
+  section_link_section_link_section_b_idTosection       section_link[]      @relation("section_link_section_b_idTosection")
+
+  @@index([first_version_id], map: "fk_section_first")
+  @@index([retired_version_id], map: "fk_section_retired")
+  @@index([page_id, retired_version_id], map: "ix_section_page_current")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model section_embedding {
+  section_id BigInt   @db.UnsignedBigInt
+  model_name String   @db.VarChar(100)
+  dimensions Int      @db.UnsignedSmallInt
+  embedding  Bytes    @db.Blob
+  created_at DateTime @default(now()) @db.DateTime(0)
+  section    section  @relation(fields: [section_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_embedding_section")
+
+  @@id([section_id, model_name])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model section_link {
+  section_a_id                               BigInt                 @db.UnsignedBigInt
+  section_b_id                               BigInt                 @db.UnsignedBigInt
+  link_type                                  section_link_link_type
+  similarity                                 Decimal                @db.Decimal(5, 4)
+  confidence                                 Decimal                @db.Decimal(4, 3)
+  rationale                                  String?                @db.Text
+  model_run_id                               Int                    @db.UnsignedInt
+  is_stale                                   Boolean                @default(false)
+  created_at                                 DateTime               @default(now()) @db.DateTime(0)
+  section_section_link_section_a_idTosection section                @relation("section_link_section_a_idTosection", fields: [section_a_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_link_a")
+  section_section_link_section_b_idTosection section                @relation("section_link_section_b_idTosection", fields: [section_b_id], references: [section_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_link_b")
+  model_run                                  model_run              @relation(fields: [model_run_id], references: [model_run_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_link_run")
+
+  @@id([section_a_id, section_b_id])
+  @@index([section_b_id], map: "fk_link_b")
+  @@index([model_run_id], map: "fk_link_run")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model site {
+  site_id           Int      @id @default(autoincrement()) @db.UnsignedInt
+  name              String   @db.VarChar(120)
+  base_url          String   @unique(map: "uq_site_base_url") @db.VarChar(255)
+  default_office_id Int?     @db.UnsignedInt
+  is_active         Boolean  @default(true)
+  page_cap          Int      @default(150) @db.UnsignedSmallInt
+  created_at        DateTime @default(now()) @db.DateTime(0)
+  page              page[]
+  office            office?  @relation(fields: [default_office_id], references: [office_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_site_default_office")
+
+  @@index([default_office_id], map: "fk_site_default_office")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model classifier_model {
+  classifier_model_id Int      @id @default(autoincrement()) @db.UnsignedInt
+  algorithm           String   @db.VarChar(40)
+  features            Json
+  weights             Json
+  n_samples           Int      @db.UnsignedInt
+  n_confirmed         Int      @db.UnsignedInt
+  cv_accuracy         Decimal? @db.Decimal(4, 3)
+  baseline_accuracy   Decimal? @db.Decimal(4, 3)
+  is_active           Boolean  @default(false)
+  trained_at          DateTime @default(now()) @db.DateTime(0)
+  flag                flag[]
+}
+
+/// This table is a partition table and requires additional setup for migrations. Visit https://pris.ly/d/partition-tables for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model fetch_log {
+  fetch_id    BigInt            @default(autoincrement()) @db.UnsignedBigInt
+  checked_at  DateTime          @db.DateTime(0)
+  page_id     Int               @db.UnsignedInt
+  http_status Int?              @db.UnsignedSmallInt
+  outcome     fetch_log_outcome
+  source      fetch_log_source?
+  version_id  BigInt?           @db.UnsignedBigInt
+
+  @@id([fetch_id, checked_at])
+  @@index([page_id, checked_at], map: "ix_fetch_page_time")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model office_flag_summary {
+  office_id    Int                           @db.UnsignedInt
+  flag_type    office_flag_summary_flag_type
+  open_flags   Int                           @db.UnsignedInt
+  oldest_open  DateTime                      @db.DateTime(0)
+  refreshed_at DateTime                      @db.DateTime(0)
+
+  @@id([office_id, flag_type])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model page_score {
+  page_id          Int      @id @db.UnsignedInt
+  current_sections Int      @db.UnsignedInt
+  open_flags       Int      @db.UnsignedInt
+  confirmed_flags  Int      @db.UnsignedInt
+  confidence_score Decimal  @db.Decimal(5, 1)
+  refreshed_at     DateTime @db.DateTime(0)
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model run_metrics {
+  model_run_id Int      @id @db.UnsignedInt
+  analyzer     String   @db.VarChar(100)
+  flags_raised Int      @db.UnsignedInt
+  reviewed     Int      @db.UnsignedInt
+  confirmed    Int      @db.UnsignedInt
+  confirm_rate Decimal? @db.Decimal(4, 3)
+  refreshed_at DateTime @db.DateTime(0)
+}
+
+enum flag_flag_type {
+  outdated
+  contradiction
+  duplicate
+}
+
+enum section_link_link_type {
+  duplicate
+  contradiction
+  related
+  unrelated
+}
+
+enum review_decision {
+  confirm
+  dismiss
+}
+
+enum page_version_source {
+  fetch
+  upload
+}
+
+enum fact_fact_type {
+  deadline
+  tuition
+  contact
+  requirement
+  date
+  other
+}
+
+enum model_run_status {
+  running
+  finished
+  failed
+}
+
+enum flag_status {
+  flagged
+  assigned
+  under_review
+  resolved
+  dismissed
+}
+
+enum fetch_log_outcome {
+  new_version
+  unchanged
+  no_content
+  no_text
+}
+
+enum fetch_log_source {
+  fetch
+  upload
+}
+
+enum office_flag_summary_flag_type {
+  outdated
+  contradiction
+  duplicate
+}

@@ -1,0 +1,13 @@
+.env
+.git
+.claude
+node_modules
+api/generated
+web/dist
+data/lake
+data/inbox
+docs
+text
+*.docx
+*.mwb.bak
+.DS_Store
